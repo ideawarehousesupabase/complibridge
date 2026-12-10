@@ -27,8 +27,7 @@ function Login() {
     setLoading(true);
     try {
       const u = await loginUser(email, password);
-      const { password: _pw, ...session } = u;
-      setUser(session);
+      setUser(u);
       toast.success(`Welcome back, ${u.fullName}`);
       navigate({ to: "/dashboard" });
     } catch (err) {
@@ -45,7 +44,7 @@ function Login() {
         </Link>
         <div className="relative">
           <h2 className="text-4xl font-bold leading-tight">Stay audit-ready, every single day.</h2>
-          <p className="mt-4 text-primary-foreground/80">The intelligent compliance platform trusted by UK sponsor licence holders.</p>
+          <p className="mt-4 text-primary-foreground/80">Continuous checks of pay, hours and reporting duties for UK sponsor licence holders.</p>
         </div>
         <div className="relative text-sm opacity-70">© 2026 CompliBridge AI</div>
         <div className="absolute -bottom-32 -right-32 size-96 rounded-full bg-white/10 blur-3xl" />
