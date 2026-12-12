@@ -3,8 +3,8 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 export type Lang = "en";
 const dict: Record<Lang, Record<string, string>> = {
   en: {
-    dashboard: "Dashboard", workers: "Sponsored Workers", alerts: "Alerts",
-    audit: "Audit Logs", coach: "AI Onboarding Coach", portal: "Worker Portal",
+    dashboard: "Dashboard", workers: "Sponsored Workers", alerts: "Findings", report: "Health Report",
+    audit: "Audit Trail", coach: "AI Onboarding Coach", portal: "Worker Portal",
     settings: "Settings", logout: "Logout", welcome: "Welcome back",
     onboarding_intro: "Hello! I'm your onboarding coach. Ask me anything about UK workplace culture, your visa, or your rights.",
   },

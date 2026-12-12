@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PublicHeader, PublicFooter } from "@/components/PublicLayout";
+import { ENGINE_RESULT, seedActions } from "@/lib/compliance/store";
+import { clockFor, computeHealth, isOpen } from "@/lib/compliance/engine";
 import {
   Bell, FileCheck2, HeartPulse, UtensilsCrossed, ArrowRight, Check, Sparkles,
   Scale, CalendarClock, Gauge, Receipt, ShieldAlert, Clock,
@@ -31,6 +33,15 @@ const sectors = [
   { icon: HeartPulse, name: "Social care", desc: "Care homes and home care providers with sponsored care and nursing staff." },
   { icon: UtensilsCrossed, name: "Hospitality", desc: "Hotels, restaurants and groups with sponsored chefs and managers." },
 ];
+
+// The example dashboard is computed by the same engine as the app.
+const EXAMPLE = (() => {
+  const actions = seedActions(ENGINE_RESULT);
+  const health = computeHealth(ENGINE_RESULT, actions);
+  const due = ENGINE_RESULT.findings.filter((f) => f.reportable && isOpen(f, actions));
+  const overdue = due.filter((f) => clockFor(f, ENGINE_RESULT.asOf)?.overdue).length;
+  return { health, due: due.length, overdue };
+})();
 
 function Landing() {
   return (
@@ -85,9 +96,9 @@ function Landing() {
                 </div>
                 <div className="p-6 grid md:grid-cols-3 gap-4">
                   {[
-                    { label: "Pay periods checked", value: "312", trend: "This quarter" },
-                    { label: "Open reporting deadlines", value: "2", trend: "Due in 6 working days" },
-                    { label: "Health Score", value: "82", trend: "Green" },
+                    { label: "Pay periods checked", value: String(ENGINE_RESULT.stats.periodsChecked), trend: `${ENGINE_RESULT.stats.workers} sponsored workers` },
+                    { label: "Open reporting deadlines", value: String(EXAMPLE.due), trend: `${EXAMPLE.overdue} overdue` },
+                    { label: "Health Score", value: String(Math.round(EXAMPLE.health.score)), trend: EXAMPLE.health.band[0].toUpperCase() + EXAMPLE.health.band.slice(1) },
                   ].map((k) => (
                     <Card key={k.label} className="p-4 bg-gradient-card">
                       <div className="text-xs text-muted-foreground">{k.label}</div>

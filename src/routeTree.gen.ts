@@ -15,13 +15,14 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AppWorkersRouteImport } from './routes/_app.workers'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
+import { Route as AppReportRouteImport } from './routes/_app.report'
 import { Route as AppPortalRouteImport } from './routes/_app.portal'
 import { Route as AppDashboardRouteImport } from './routes/_app.dashboard'
 import { Route as AppCoachRouteImport } from './routes/_app.coach'
 import { Route as AppAuditRouteImport } from './routes/_app.audit'
 import { Route as AppAlertsRouteImport } from './routes/_app.alerts'
+import { Route as AppWorkersIndexRouteImport } from './routes/_app.workers.index'
 import { Route as AppWorkersIdRouteImport } from './routes/_app.workers.$id'
 
 const SignupRoute = SignupRouteImport.update({
@@ -53,14 +54,14 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppWorkersRoute = AppWorkersRouteImport.update({
-  id: '/workers',
-  path: '/workers',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReportRoute = AppReportRouteImport.update({
+  id: '/report',
+  path: '/report',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPortalRoute = AppPortalRouteImport.update({
@@ -88,10 +89,15 @@ const AppAlertsRoute = AppAlertsRouteImport.update({
   path: '/alerts',
   getParentRoute: () => AppRoute,
 } as any)
+const AppWorkersIndexRoute = AppWorkersIndexRouteImport.update({
+  id: '/workers/',
+  path: '/workers/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppWorkersIdRoute = AppWorkersIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => AppWorkersRoute,
+  id: '/workers/$id',
+  path: '/workers/$id',
+  getParentRoute: () => AppRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -105,9 +111,10 @@ export interface FileRoutesByFullPath {
   '/coach': typeof AppCoachRoute
   '/dashboard': typeof AppDashboardRoute
   '/portal': typeof AppPortalRoute
+  '/report': typeof AppReportRoute
   '/settings': typeof AppSettingsRoute
-  '/workers': typeof AppWorkersRouteWithChildren
   '/workers/$id': typeof AppWorkersIdRoute
+  '/workers/': typeof AppWorkersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -120,9 +127,10 @@ export interface FileRoutesByTo {
   '/coach': typeof AppCoachRoute
   '/dashboard': typeof AppDashboardRoute
   '/portal': typeof AppPortalRoute
+  '/report': typeof AppReportRoute
   '/settings': typeof AppSettingsRoute
-  '/workers': typeof AppWorkersRouteWithChildren
   '/workers/$id': typeof AppWorkersIdRoute
+  '/workers': typeof AppWorkersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -137,9 +145,10 @@ export interface FileRoutesById {
   '/_app/coach': typeof AppCoachRoute
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/portal': typeof AppPortalRoute
+  '/_app/report': typeof AppReportRoute
   '/_app/settings': typeof AppSettingsRoute
-  '/_app/workers': typeof AppWorkersRouteWithChildren
   '/_app/workers/$id': typeof AppWorkersIdRoute
+  '/_app/workers/': typeof AppWorkersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -154,9 +163,10 @@ export interface FileRouteTypes {
     | '/coach'
     | '/dashboard'
     | '/portal'
+    | '/report'
     | '/settings'
-    | '/workers'
     | '/workers/$id'
+    | '/workers/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -169,9 +179,10 @@ export interface FileRouteTypes {
     | '/coach'
     | '/dashboard'
     | '/portal'
+    | '/report'
     | '/settings'
-    | '/workers'
     | '/workers/$id'
+    | '/workers'
   id:
     | '__root__'
     | '/'
@@ -185,9 +196,10 @@ export interface FileRouteTypes {
     | '/_app/coach'
     | '/_app/dashboard'
     | '/_app/portal'
+    | '/_app/report'
     | '/_app/settings'
-    | '/_app/workers'
     | '/_app/workers/$id'
+    | '/_app/workers/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -243,18 +255,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/workers': {
-      id: '/_app/workers'
-      path: '/workers'
-      fullPath: '/workers'
-      preLoaderRoute: typeof AppWorkersRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/settings': {
       id: '/_app/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/report': {
+      id: '/_app/report'
+      path: '/report'
+      fullPath: '/report'
+      preLoaderRoute: typeof AppReportRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/portal': {
@@ -292,27 +304,22 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAlertsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/workers/': {
+      id: '/_app/workers/'
+      path: '/workers'
+      fullPath: '/workers/'
+      preLoaderRoute: typeof AppWorkersIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/workers/$id': {
       id: '/_app/workers/$id'
-      path: '/$id'
+      path: '/workers/$id'
       fullPath: '/workers/$id'
       preLoaderRoute: typeof AppWorkersIdRouteImport
-      parentRoute: typeof AppWorkersRoute
+      parentRoute: typeof AppRoute
     }
   }
 }
-
-interface AppWorkersRouteChildren {
-  AppWorkersIdRoute: typeof AppWorkersIdRoute
-}
-
-const AppWorkersRouteChildren: AppWorkersRouteChildren = {
-  AppWorkersIdRoute: AppWorkersIdRoute,
-}
-
-const AppWorkersRouteWithChildren = AppWorkersRoute._addFileChildren(
-  AppWorkersRouteChildren,
-)
 
 interface AppRouteChildren {
   AppAlertsRoute: typeof AppAlertsRoute
@@ -320,8 +327,10 @@ interface AppRouteChildren {
   AppCoachRoute: typeof AppCoachRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppPortalRoute: typeof AppPortalRoute
+  AppReportRoute: typeof AppReportRoute
   AppSettingsRoute: typeof AppSettingsRoute
-  AppWorkersRoute: typeof AppWorkersRouteWithChildren
+  AppWorkersIdRoute: typeof AppWorkersIdRoute
+  AppWorkersIndexRoute: typeof AppWorkersIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -330,8 +339,10 @@ const AppRouteChildren: AppRouteChildren = {
   AppCoachRoute: AppCoachRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppPortalRoute: AppPortalRoute,
+  AppReportRoute: AppReportRoute,
   AppSettingsRoute: AppSettingsRoute,
-  AppWorkersRoute: AppWorkersRouteWithChildren,
+  AppWorkersIdRoute: AppWorkersIdRoute,
+  AppWorkersIndexRoute: AppWorkersIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
