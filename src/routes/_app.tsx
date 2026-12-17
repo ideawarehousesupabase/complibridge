@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { Bell, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ComplianceProvider } from "@/lib/compliance/store";
 
 export const Route = createFileRoute("/_app")({
   component: AppLayout,
@@ -26,6 +27,7 @@ function AppLayout() {
   }, [user, navigate]);
 
   return (
+    <ComplianceProvider>
     <SidebarProvider>
       <div className="min-h-screen flex w-full bg-muted/30">
         <AppSidebar />
@@ -34,7 +36,7 @@ function AppLayout() {
             <SidebarTrigger />
             <div className="hidden md:flex items-center gap-2 flex-1 max-w-md">
               <Search className="size-4 text-muted-foreground" />
-              <Input placeholder="Search workers, alerts, documents…" className="border-0 bg-muted/50 focus-visible:ring-0" />
+              <Input placeholder="Search workers and findings…" className="border-0 bg-muted/50 focus-visible:ring-0" />
             </div>
             <div className="ml-auto flex items-center gap-3">
               <button className="relative size-9 grid place-items-center rounded-lg hover:bg-muted">
@@ -54,5 +56,6 @@ function AppLayout() {
         </div>
       </div>
     </SidebarProvider>
+    </ComplianceProvider>
   );
 }

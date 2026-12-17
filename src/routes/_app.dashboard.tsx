@@ -2,179 +2,256 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/lib/auth-context";
-import { useI18n } from "@/lib/i18n";
+import { useCompliance } from "@/lib/compliance/store";
+import { CHECK_LABEL, clockFor, isOpen, statusOf, type Check } from "@/lib/compliance/engine";
+import { formatDate } from "@/lib/compliance/calendar";
 import {
-  Users, AlertTriangle, ShieldAlert, ShieldCheck, Activity, TrendingUp,
-  ArrowUpRight, Calendar, FileCheck2,
+  BAND_STYLE,
+  ClockTicks,
+  HealthBars,
+  SampleDataNote,
+  SeverityBadge,
+} from "@/components/compliance-ui";
+import {
+  Users,
+  CalendarClock,
+  AlertTriangle,
+  FileCheck2,
+  ClipboardList,
+  FileText,
 } from "lucide-react";
-import { workers, alerts, auditLogs, visaExpiryTrend, workforceStability, departmentBreakdown } from "@/lib/mock-data";
-import {
-  AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar,
-  PieChart, Pie, Cell, RadialBarChart, RadialBar,
-} from "recharts";
+import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — CompliBridge AI" }] }),
   component: Dashboard,
 });
 
-const COLORS = ["oklch(0.55 0.2 260)", "oklch(0.62 0.16 155)", "oklch(0.75 0.16 75)", "oklch(0.58 0.22 25)", "oklch(0.62 0.18 200)"];
-
-const kpis = [
-  { label: "Total Sponsored Workers", value: "247", icon: Users, trend: "+12 this month", color: "text-primary" },
-  { label: "Expiring Visas (90d)", value: "18", icon: Calendar, trend: "3 critical", color: "text-warning" },
-  { label: "Pending RTW Rechecks", value: "7", icon: FileCheck2, trend: "Due this week", color: "text-chart-5" },
-  { label: "Compliance Alerts", value: "12", icon: AlertTriangle, trend: "2 high severity", color: "text-destructive" },
-  { label: "Workforce Stability", value: "94%", icon: TrendingUp, trend: "+2% QoQ", color: "text-success" },
-];
-
 function Dashboard() {
   const { user } = useAuth();
-  const { t } = useI18n();
-  const licenceScore = 82;
+  const { result, actions, health, audit } = useCompliance();
+  const open = result.findings.filter((f) => isOpen(f, actions));
+  const openReportable = open.filter((f) => f.reportable);
+  const overdue = openReportable.filter((f) => clockFor(f, result.asOf)?.overdue);
+  const upcoming = openReportable
+    .filter((f) => !clockFor(f, result.asOf)?.overdue)
+    .sort((a, b) => a.deadline!.localeCompare(b.deadline!));
+  const band = BAND_STYLE[health.band];
+
+  const checks = Object.keys(CHECK_LABEL) as Check[];
+  const byCheck = checks.map((c) => ({
+    check: CHECK_LABEL[c],
+    open: open.filter((f) => f.check === c && f.severity !== "task").length,
+    closed: result.findings.filter((f) => f.check === c && !isOpen(f, actions)).length,
+  }));
+
+  const kpis = [
+    {
+      label: "Sponsored workers",
+      value: result.stats.workers,
+      note: `${result.employer.sites.length} sites`,
+      icon: Users,
+      tone: "text-primary",
+    },
+    {
+      label: "Pay periods checked",
+      value: result.stats.periodsChecked,
+      note: `${result.stats.shifts.toLocaleString()} rota shifts`,
+      icon: ClipboardList,
+      tone: "text-primary",
+    },
+    {
+      label: "Open findings",
+      value: open.length,
+      note: `${result.stats.findings} raised in total`,
+      icon: AlertTriangle,
+      tone: open.length ? "text-warning" : "text-success",
+    },
+    {
+      label: "Reports due",
+      value: openReportable.length,
+      note: upcoming[0] ? `next by ${formatDate(upcoming[0].deadline!)}` : "none open",
+      icon: CalendarClock,
+      tone: "text-chart-5",
+    },
+    {
+      label: "Reports overdue",
+      value: overdue.length,
+      note: overdue.length ? "past the 10-working-day limit" : "none",
+      icon: FileCheck2,
+      tone: overdue.length ? "text-destructive" : "text-success",
+    },
+  ];
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">{t("welcome")}{user ? `, ${user.fullName.split(" ")[0]}` : ""} 👋</h1>
-          <p className="text-muted-foreground mt-1">Here's your compliance snapshot for today.</p>
+          <h1 className="text-3xl font-bold tracking-tight">
+            Welcome back{user ? `, ${user.fullName.split(" ")[0]}` : ""}
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            {result.employer.name} · {result.employer.sector} · {result.employer.licence}
+          </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => { import("sonner").then(({ toast }) => toast.success("Downloaded compliance-report.pdf")); }}><Activity className="size-4 mr-2" /> Export report</Button>
-          <Button size="sm" className="bg-gradient-hero shadow-soft">Add worker</Button>
+          <Link to="/report">
+            <Button variant="outline" size="sm">
+              <FileText className="size-4 mr-2" /> Health Report
+            </Button>
+          </Link>
+          <Link to="/alerts">
+            <Button size="sm" className="bg-gradient-hero shadow-soft">
+              Review findings
+            </Button>
+          </Link>
         </div>
       </div>
 
-      {/* KPI Cards */}
+      <SampleDataNote asOf={result.asOf} employer={result.employer.name} />
+
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         {kpis.map((k) => (
-          <Card key={k.label} className="p-5 bg-gradient-card hover:shadow-soft transition">
-            <div className="flex items-center justify-between mb-3">
-              <div className={`size-10 rounded-lg bg-primary/10 grid place-items-center ${k.color}`}>
-                <k.icon className="size-5" />
-              </div>
-              <ArrowUpRight className="size-4 text-muted-foreground" />
+          <Card key={k.label} className="p-5 bg-gradient-card">
+            <div
+              className={cn(
+                "size-10 rounded-lg bg-primary/10 grid place-items-center mb-3",
+                k.tone,
+              )}
+            >
+              <k.icon className="size-5" />
             </div>
-            <div className="text-2xl font-bold">{k.value}</div>
+            <div className="text-2xl font-bold tabular-nums">{k.value}</div>
             <div className="text-xs text-muted-foreground mt-1">{k.label}</div>
-            <div className={`text-[11px] mt-2 ${k.color}`}>{k.trend}</div>
+            <div className={cn("text-[11px] mt-2", k.tone)}>{k.note}</div>
           </Card>
         ))}
       </div>
 
-      {/* Charts row */}
       <div className="grid lg:grid-cols-3 gap-6">
-        <Card className="p-6 lg:col-span-2 bg-gradient-card">
-          <div className="flex items-center justify-between mb-4">
+        <Card className="p-6 bg-gradient-card">
+          <div className="flex items-start justify-between">
             <div>
-              <h3 className="font-semibold">Visa Expiry Trend</h3>
-              <p className="text-xs text-muted-foreground">Expiring vs renewed over time</p>
+              <h3 className="font-semibold">Sponsor Licence Health Score</h3>
+              <p className="text-xs text-muted-foreground">Five published components</p>
             </div>
-            <Badge variant="outline">Last 7 months</Badge>
+            <Badge variant="outline" className={band.badge}>
+              {band.label}
+            </Badge>
           </div>
-          <ResponsiveContainer width="100%" height={260}>
-            <AreaChart data={visaExpiryTrend}>
-              <defs>
-                <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="oklch(0.58 0.22 25)" stopOpacity={0.4} />
-                  <stop offset="100%" stopColor="oklch(0.58 0.22 25)" stopOpacity={0} />
-                </linearGradient>
-                <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="oklch(0.55 0.2 260)" stopOpacity={0.4} />
-                  <stop offset="100%" stopColor="oklch(0.55 0.2 260)" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <XAxis dataKey="month" stroke="oklch(0.5 0.02 250)" fontSize={12} />
-              <YAxis stroke="oklch(0.5 0.02 250)" fontSize={12} />
-              <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid oklch(0.92 0.01 250)", background: "white" }} />
-              <Area type="monotone" dataKey="expiring" stroke="oklch(0.58 0.22 25)" fill="url(#g1)" strokeWidth={2} />
-              <Area type="monotone" dataKey="renewed" stroke="oklch(0.55 0.2 260)" fill="url(#g2)" strokeWidth={2} />
-            </AreaChart>
-          </ResponsiveContainer>
+          <div className="flex items-baseline gap-2 my-4">
+            <span className={cn("text-5xl font-bold tabular-nums", band.text)}>
+              {Math.round(health.score)}
+            </span>
+            <span className="text-sm text-muted-foreground">/ 100</span>
+          </div>
+          <HealthBars health={health} />
+          <p className="text-[11px] text-muted-foreground mt-4">
+            Green 80 and above · Amber 60 to 79 · Red below 60
+          </p>
         </Card>
 
-        {/* Licence Health Score */}
-        <Card className="p-6 bg-gradient-card">
-          <h3 className="font-semibold">Sponsor Licence Health</h3>
-          <p className="text-xs text-muted-foreground mb-2">Live composite score</p>
-          <div className="relative">
-            <ResponsiveContainer width="100%" height={220}>
-              <RadialBarChart innerRadius="70%" outerRadius="100%" data={[{ name: "score", value: licenceScore, fill: "oklch(0.62 0.16 155)" }]} startAngle={90} endAngle={-270}>
-                <RadialBar background dataKey="value" cornerRadius={20} />
-              </RadialBarChart>
-            </ResponsiveContainer>
-            <div className="absolute inset-0 grid place-items-center">
-              <div className="text-center">
-                <div className="text-4xl font-bold">{licenceScore}</div>
-                <div className="text-xs text-muted-foreground">out of 100</div>
-                <Badge className="mt-2 bg-success/10 text-success border-success/20" variant="outline">
-                  <ShieldCheck className="size-3 mr-1" /> Healthy
-                </Badge>
-              </div>
+        <Card className="p-6 lg:col-span-2 bg-gradient-card">
+          <div className="flex items-center justify-between mb-1">
+            <h3 className="font-semibold">Reporting deadlines</h3>
+            <Link to="/alerts" className="text-xs text-primary font-medium">
+              All findings
+            </Link>
+          </div>
+          <p className="text-xs text-muted-foreground mb-4">
+            Each reportable finding opens a 10-working-day clock (bank holidays excluded)
+          </p>
+          {overdue.length + upcoming.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No reports outstanding.</p>
+          ) : (
+            <div className="divide-y">
+              {[...overdue, ...upcoming].slice(0, 7).map((f) => (
+                <div key={f.id} className="py-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <SeverityBadge severity={f.severity} />
+                  <div className="flex-1 min-w-48">
+                    <div className="text-sm font-medium">{f.title}</div>
+                    <Link
+                      to="/workers/$id"
+                      params={{ id: f.workerId }}
+                      className="text-xs text-muted-foreground hover:text-primary"
+                    >
+                      {f.workerName}
+                    </Link>
+                  </div>
+                  <ClockTicks clock={clockFor(f, result.asOf)} deadline={f.deadline} />
+                </div>
+              ))}
             </div>
-          </div>
-          <div className="mt-3 space-y-1.5 text-xs">
-            <div className="flex justify-between"><span className="text-muted-foreground">Reporting duties</span><span className="font-medium text-success">98%</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Record keeping</span><span className="font-medium text-success">91%</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">RTW compliance</span><span className="font-medium text-warning">76%</span></div>
-          </div>
+          )}
         </Card>
       </div>
 
       <div className="grid lg:grid-cols-3 gap-6">
         <Card className="p-6 bg-gradient-card">
-          <h3 className="font-semibold mb-1">Workforce Stability</h3>
-          <p className="text-xs text-muted-foreground mb-4">Retention by quarter</p>
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={workforceStability}>
-              <XAxis dataKey="quarter" stroke="oklch(0.5 0.02 250)" fontSize={12} />
-              <YAxis stroke="oklch(0.5 0.02 250)" fontSize={12} domain={[80, 100]} />
-              <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid oklch(0.92 0.01 250)", background: "white" }} />
-              <Bar dataKey="retention" fill="oklch(0.55 0.2 260)" radius={[8, 8, 0, 0]} />
+          <h3 className="font-semibold">Findings by check</h3>
+          <p className="text-xs text-muted-foreground mb-4">
+            Open and closed, excluding recheck reminders
+          </p>
+          <ResponsiveContainer width="100%" height={240}>
+            <BarChart data={byCheck} layout="vertical" margin={{ left: 10 }}>
+              <XAxis
+                type="number"
+                allowDecimals={false}
+                stroke="oklch(0.5 0.02 250)"
+                fontSize={11}
+              />
+              <YAxis
+                type="category"
+                dataKey="check"
+                width={95}
+                stroke="oklch(0.5 0.02 250)"
+                fontSize={11}
+              />
+              <Tooltip
+                contentStyle={{
+                  borderRadius: 8,
+                  border: "1px solid oklch(0.92 0.01 250)",
+                  background: "white",
+                }}
+              />
+              <Bar dataKey="open" stackId="a" name="Open" fill="oklch(0.75 0.16 75)" />
+              <Bar
+                dataKey="closed"
+                stackId="a"
+                name="Reported or done"
+                fill="oklch(0.62 0.16 155)"
+                radius={[0, 6, 6, 0]}
+              />
             </BarChart>
           </ResponsiveContainer>
         </Card>
 
-        <Card className="p-6 bg-gradient-card">
-          <h3 className="font-semibold mb-1">Department Breakdown</h3>
-          <p className="text-xs text-muted-foreground mb-4">Sponsored workers by team</p>
-          <ResponsiveContainer width="100%" height={220}>
-            <PieChart>
-              <Pie data={departmentBreakdown} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={2}>
-                {departmentBreakdown.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-              </Pie>
-              <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid oklch(0.92 0.01 250)", background: "white" }} />
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="grid grid-cols-2 gap-1 text-xs mt-2">
-            {departmentBreakdown.map((d, i) => (
-              <div key={d.name} className="flex items-center gap-2">
-                <div className="size-2 rounded-full" style={{ background: COLORS[i % COLORS.length] }} />
-                <span className="text-muted-foreground">{d.name}</span>
-                <span className="ml-auto font-medium">{d.value}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        <Card className="p-6 bg-gradient-card">
+        <Card className="p-6 bg-gradient-card lg:col-span-2">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-semibold">Recent Alerts</h3>
-            <Link to="/alerts" className="text-xs text-primary font-medium">View all</Link>
+            <div>
+              <h3 className="font-semibold">Audit trail</h3>
+              <p className="text-xs text-muted-foreground">
+                Written by the engine and by each action taken
+              </p>
+            </div>
+            <Link to="/audit" className="text-xs text-primary font-medium">
+              Full log
+            </Link>
           </div>
           <div className="space-y-3">
-            {alerts.slice(0, 4).map((a) => (
-              <div key={a.id} className="flex gap-3 p-3 rounded-lg border bg-background/50">
-                <div className={`size-2 rounded-full mt-1.5 shrink-0 ${
-                  a.severity === "high" ? "bg-destructive" : a.severity === "medium" ? "bg-warning" : "bg-success"
-                }`} />
-                <div className="min-w-0">
-                  <div className="text-sm font-medium truncate">{a.title}</div>
-                  <div className="text-xs text-muted-foreground truncate">{a.message}</div>
-                  <div className="text-[10px] text-muted-foreground mt-0.5">{a.time}</div>
+            {audit.slice(0, 6).map((e, i) => (
+              <div key={i} className="flex gap-3 items-start text-sm">
+                <div className="text-xs text-muted-foreground w-28 shrink-0 tabular-nums">
+                  {formatDate(e.at.slice(0, 10))}
+                </div>
+                <Badge variant="outline" className="text-[10px] shrink-0">
+                  {e.kind}
+                </Badge>
+                <div className="flex-1 min-w-0">
+                  <span className="text-muted-foreground">{e.who}: </span>
+                  {e.text}
                 </div>
               </div>
             ))}
@@ -182,85 +259,43 @@ function Dashboard() {
         </Card>
       </div>
 
-      {/* Employee compliance table */}
-      <Card className="bg-gradient-card overflow-hidden">
-        <div className="p-6 pb-3 flex items-center justify-between">
-          <div>
-            <h3 className="font-semibold">Employee Compliance Overview</h3>
-            <p className="text-xs text-muted-foreground">Risk-ranked sponsored workers</p>
-          </div>
-          <Link to="/workers" className="text-xs text-primary font-medium">View all workers</Link>
-        </div>
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Employee</TableHead>
-                <TableHead>Visa Type</TableHead>
-                <TableHead>Expiry</TableHead>
-                <TableHead>Department</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Risk</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {workers.slice(0, 6).map((w) => (
-                <TableRow key={w.id} className="hover:bg-muted/50">
-                  <TableCell className="font-medium">
-                    <Link to="/workers/$id" params={{ id: w.id }} className="hover:text-primary">{w.name}</Link>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{w.visaType}</TableCell>
-                  <TableCell>{w.visaExpiry}</TableCell>
-                  <TableCell className="text-muted-foreground">{w.department}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={
-                      w.sponsorshipStatus === "Active" ? "bg-success/10 text-success border-success/20" :
-                      w.sponsorshipStatus === "Pending" ? "bg-warning/10 text-warning border-warning/20" :
-                      "bg-destructive/10 text-destructive border-destructive/20"
-                    }>{w.sponsorshipStatus}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={
-                      w.risk === "Low" ? "bg-success/10 text-success border-success/20" :
-                      w.risk === "Medium" ? "bg-warning/10 text-warning border-warning/20" :
-                      "bg-destructive/10 text-destructive border-destructive/20"
-                    }>
-                      <ShieldAlert className="size-3 mr-1" />{w.risk}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </Card>
-
-      {/* Audit feed */}
       <Card className="p-6 bg-gradient-card">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="font-semibold">Audit-Ready Activity Feed</h3>
-            <p className="text-xs text-muted-foreground">Every compliance action, timestamped</p>
-          </div>
-          <Link to="/audit" className="text-xs text-primary font-medium">Full log →</Link>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="font-semibold">Workers needing attention</h3>
+          <Link to="/workers" className="text-xs text-primary font-medium">
+            All workers
+          </Link>
         </div>
-        <div className="space-y-3">
-          {auditLogs.slice(0, 5).map((l) => (
-            <div key={l.id} className="flex gap-3 items-start text-sm">
-              <div className="text-xs text-muted-foreground w-32 shrink-0">{l.timestamp}</div>
-              <div className="size-2 rounded-full mt-1.5 shrink-0 bg-primary" />
-              <div className="flex-1">
-                <span className="font-medium">{l.user}</span>{" "}
-                <span className="text-muted-foreground">{l.action}</span>
-                {l.employee && <span className="text-foreground"> — {l.employee}</span>}
-              </div>
-              <Badge variant="outline" className={
-                l.status === "success" ? "bg-success/10 text-success border-success/20" :
-                l.status === "warning" ? "bg-warning/10 text-warning border-warning/20" :
-                "bg-destructive/10 text-destructive border-destructive/20"
-              }>{l.status}</Badge>
-            </div>
-          ))}
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {result.workers
+            .map((w) => ({
+              w,
+              n: open.filter((f) => f.workerId === w.id && f.severity !== "task").length,
+            }))
+            .filter((x) => x.n > 0)
+            .sort((a, b) => b.n - a.n)
+            .map(({ w, n }) => (
+              <Link
+                key={w.id}
+                to="/workers/$id"
+                params={{ id: w.id }}
+                className="rounded-lg border bg-background/50 p-3 hover:border-primary/40 transition"
+              >
+                <div className="text-sm font-medium">{w.name}</div>
+                <div className="text-xs text-muted-foreground">
+                  {w.cos.jobTitle} · {w.site.split(",")[0]}
+                </div>
+                <div className="text-xs mt-1">
+                  {n} open finding{n === 1 ? "" : "s"}
+                  {result.findings.some(
+                    (f) =>
+                      f.workerId === w.id &&
+                      statusOf(f, actions) === "open" &&
+                      f.severity === "critical",
+                  ) && <span className="text-destructive"> · critical</span>}
+                </div>
+              </Link>
+            ))}
         </div>
       </Card>
     </div>

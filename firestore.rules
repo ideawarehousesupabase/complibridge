@@ -1,0 +1,55 @@
+rules_version = '2';
+
+// Security rules for CompliBridge AI (Firebase project complibridge-ba23e).
+// Publish: Firebase console → Firestore Database → Rules → paste this file → Publish,
+// or `firebase deploy --only firestore:rules` with the Firebase CLI.
+//
+// The app has no Firebase Auth, so these rules cannot tell who is writing. They:
+//  - stop anyone downloading the whole users collection (no list/queries),
+//  - only allow a user document whose id is the SHA-256 of its own email,
+//  - only allow well-formed records with a password hash (never a plain password),
+//  - only let an update change name, company and role (never email or hash).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{userId} {
+      allow list: if false;
+      allow get: if true;
+
+      allow create: if isValidNewUser(userId, request.resource.data);
+
+      allow update: if request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['fullName', 'companyName', 'role', 'updatedAt'])
+                    && isValidProfile(request.resource.data)
+                    && request.resource.data.updatedAt == request.time;
+
+      allow delete: if true;
+    }
+
+    // Everything else is closed until it has its own rules.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+
+  function isValidProfile(d) {
+    return d.fullName is string && d.fullName.size() > 0 && d.fullName.size() <= 120
+        && d.companyName is string && d.companyName.size() > 0 && d.companyName.size() <= 160
+        && d.role in ['HR Manager', 'Compliance Officer', 'Senior Management', 'Auditor'];
+  }
+
+  function isValidNewUser(userId, d) {
+    return d.keys().hasOnly(['fullName', 'companyName', 'email', 'role', 'passwordHash',
+                              'passwordSalt', 'passwordIterations', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['fullName', 'companyName', 'email', 'role', 'passwordHash',
+                            'passwordSalt', 'passwordIterations', 'createdAt', 'updatedAt'])
+        && isValidProfile(d)
+        && d.email is string && d.email.size() <= 254 && d.email == d.email.lower()
+        && userId == hashing.sha256(d.email).toHexString().lower()
+        && d.passwordHash is string && d.passwordHash.matches('^[0-9a-f]{64}$')
+        && d.passwordSalt is string && d.passwordSalt.matches('^[0-9a-f]{32}$')
+        && d.passwordIterations is int && d.passwordIterations >= 600000
+        && d.createdAt == request.time
+        && d.updatedAt == request.time;
+  }
+}

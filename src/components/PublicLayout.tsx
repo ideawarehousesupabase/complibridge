@@ -54,7 +54,7 @@ export function PublicFooter() {
             </div>
             <span className="font-bold">CompliBridge AI</span>
           </div>
-          <p className="text-sm text-muted-foreground">AI-powered immigration compliance for UK sponsors.</p>
+          <p className="text-sm text-muted-foreground">Sponsor licence compliance checks for UK employers.</p>
         </div>
         <div>
           <h4 className="font-semibold mb-3 text-sm">Platform</h4>

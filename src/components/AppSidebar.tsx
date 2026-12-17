@@ -1,6 +1,6 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
-  LayoutDashboard, Users, Bell, FileText, Bot, UserCircle, Settings, LogOut, ShieldCheck,
+  LayoutDashboard, Users, Bell, FileText, Bot, UserCircle, Settings, LogOut, ShieldCheck, Gauge,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
@@ -21,6 +21,7 @@ export function AppSidebar() {
     { to: "/dashboard", label: t("dashboard"), icon: LayoutDashboard },
     { to: "/workers", label: t("workers"), icon: Users },
     { to: "/alerts", label: t("alerts"), icon: Bell },
+    { to: "/report", label: t("report"), icon: Gauge },
     { to: "/audit", label: t("audit"), icon: FileText },
     { to: "/coach", label: t("coach"), icon: Bot },
     { to: "/portal", label: t("portal"), icon: UserCircle },

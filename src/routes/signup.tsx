@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
-import { createUser } from "@/lib/firebase";
+import { createUser, MIN_PASSWORD_LENGTH, USER_ROLES } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
 
@@ -26,15 +26,13 @@ function Signup() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (form.password.length < 6) {
-      toast.error("Password must be at least 6 characters.");
+    if (form.password.length < MIN_PASSWORD_LENGTH) {
+      toast.error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
       return;
     }
     setLoading(true);
     try {
-      const u = await createUser(form);
-      const { password: _pw, ...session } = u;
-      setUser(session);
+      setUser(await createUser(form));
       toast.success("Account created!");
       navigate({ to: "/dashboard" });
     } catch (err) {
@@ -51,7 +49,7 @@ function Signup() {
         </Link>
         <div className="relative">
           <h2 className="text-4xl font-bold leading-tight">Start your free trial today.</h2>
-          <p className="mt-4 text-primary-foreground/80">No credit card required. Set up your compliance workspace in minutes.</p>
+          <p className="mt-4 text-primary-foreground/80">30-day free trial. No credit card required.</p>
         </div>
         <div className="relative text-sm opacity-70">© 2026 CompliBridge AI</div>
         <div className="absolute -bottom-32 -right-32 size-96 rounded-full bg-white/10 blur-3xl" />
@@ -70,7 +68,7 @@ function Signup() {
               <div className="relative">
                 <Input
                   type={showPw ? "text" : "password"}
-                  minLength={6}
+                  minLength={MIN_PASSWORD_LENGTH}
                   value={form.password}
                   onChange={(e) => upd("password", e.target.value)}
                   required
@@ -85,17 +83,16 @@ function Signup() {
                   {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
               </div>
-              <p className="text-xs text-muted-foreground mt-1">At least 6 characters.</p>
+              <p className="text-xs text-muted-foreground mt-1">At least {MIN_PASSWORD_LENGTH} characters.</p>
             </div>
             <div>
               <Label>Role</Label>
               <Select value={form.role} onValueChange={(v) => upd("role", v)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="HR Manager">HR Manager</SelectItem>
-                  <SelectItem value="Compliance Officer">Compliance Officer</SelectItem>
-                  <SelectItem value="Senior Management">Senior Management</SelectItem>
-                  <SelectItem value="Auditor">Auditor</SelectItem>
+                  {USER_ROLES.map((r) => (
+                    <SelectItem key={r} value={r}>{r}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
